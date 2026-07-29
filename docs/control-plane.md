@@ -1,10 +1,12 @@
 ---
 id: control-plane
-title: The Control Plane / Orchestrator
+title: The Control Plane — planning, lease queue, and sealed credentials
+sidebar_label: Control Plane
+description: "How Kiwi's Control Plane hands work to daemons through a Postgres lease queue, so a crashed worker's task returns to the queue instead of being lost."
 sidebar_position: 5
 ---
 
-# The Control Plane / Orchestrator
+# The Control Plane — planning, lease queue, and sealed credentials
 
 The Control Plane (`cmd/kiwid`, `pkg/orchestrator`) is the SaaS brain: it exposes the API, authenticates callers, runs the Planner, holds the lease queue, and stores sealed credentials. It never runs your code — that is the [Data Plane](./data-plane)'s job.
 

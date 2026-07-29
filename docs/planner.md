@@ -1,10 +1,12 @@
 ---
 id: planner
-title: The Planner
+title: How Kiwi decomposes a task into parallel agent workers
+sidebar_label: The Planner
+description: "The Planner turns one high-level task into a DAG of scoped worker specs, persists it as an immutable manifest, and enqueues each worker onto the lease queue."
 sidebar_position: 3
 ---
 
-# The Planner
+# How Kiwi decomposes a task into parallel agent workers
 
 The Planner is the Control Plane component (`pkg/planner`) that turns a high-level task into a **DAG of worker specs**, persists it as an immutable manifest, and enqueues one unit of work per worker onto the [lease queue](./control-plane).
 

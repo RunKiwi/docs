@@ -1,10 +1,12 @@
 ---
 id: architecture
-title: Architecture overview
+title: How Kiwi works — control plane, data plane, and sandbox
+sidebar_label: Architecture
+description: "The architecture behind Kiwi: the components that decide what to do are separated from the components that execute untrusted, model-generated code."
 sidebar_position: 2
 ---
 
-# Architecture overview
+# How Kiwi works — control plane, data plane, and sandbox
 
 Kiwi is a BYOC/managed agentic execution platform written in Go (targeting Go 1.25), persisted on PostgreSQL via GORM. Its design centers on one seam: **the components that decide what to do are separated from the components that run untrusted, model-generated code.**
 

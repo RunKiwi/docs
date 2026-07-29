@@ -1,10 +1,12 @@
 ---
 id: sandbox
-title: Sandbox & isolation
+title: How to sandbox AI-generated code with default-deny networking
+sidebar_label: Sandbox & isolation
+description: "Only the test command runs in Kiwi's sandbox, with egress denied by default — so model-generated code never holds an API key and has nowhere to call home."
 sidebar_position: 7
 ---
 
-# Sandbox & isolation
+# How to sandbox AI-generated code with default-deny networking
 
 Kiwi's isolation model rests on one decision: **only the test command runs in the sandbox.** The LLM Actor and Critic run in the daemon process, outside the sandbox.
 
