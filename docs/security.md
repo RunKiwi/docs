@@ -1,10 +1,12 @@
 ---
 id: security
-title: Security & credentials
+title: Running coding agents without exposing your API keys
+sidebar_label: Security & credentials
+description: "Kiwi seals customer credentials to a daemon's X25519 public key, so secrets are plaintext only inside the process that needs them — never in the sandbox, never on disk."
 sidebar_position: 8
 ---
 
-# Security & credentials
+# Running coding agents without exposing your API keys
 
 Kiwi's credential model is built so that customer secrets are only ever in plaintext inside the one process that needs them — the daemon running the task — and never in the sandbox, never in the Control Plane's memory in BYOC, and never on disk unencrypted.
 

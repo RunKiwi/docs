@@ -1,10 +1,12 @@
 ---
 id: observability
-title: Observability
+title: Observability for agent runs — jobs, workers, and per-step telemetry
+sidebar_label: Observability
+description: "Inspect any Kiwi run end to end: which workers ran, in what order, what each edit and review verdict was, and where the pull request landed."
 sidebar_position: 10
 ---
 
-# Observability
+# Observability for agent runs — jobs, workers, and per-step telemetry
 
 Every task Kiwi runs is inspectable end-to-end: which workers ran, in what order, what each one did, and where each PR landed. Observability is built on three primitives plus the dashboard.
 

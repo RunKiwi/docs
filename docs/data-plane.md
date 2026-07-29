@@ -1,10 +1,12 @@
 ---
 id: data-plane
-title: The Data Plane daemon & Actor–Critic loop
+title: The Actor–Critic loop — verifying agent code against your own tests
+sidebar_label: Data Plane & the loop
+description: "Kiwi's daemon runs an Actor–Critic loop where a second model reviews each edit before it is written, and your test command decides when the work is done."
 sidebar_position: 6
 ---
 
-# The Data Plane daemon & Actor–Critic loop
+# The Actor–Critic loop — verifying agent code against your own tests
 
 The Data Plane daemon (`cmd/kiwidaemon`, `pkg/daemon`) is the only component that touches your source code and your model key. It is a **pull-model** worker: nothing connects *to* it; it polls the Control Plane, does the work, and reports back.
 

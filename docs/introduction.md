@@ -1,11 +1,13 @@
 ---
 id: introduction
-title: Introduction
+title: Kiwi — coding agents that run in infrastructure you control
+sidebar_label: Introduction
+description: "Kiwi plans a task into a DAG of coding agents, runs each one in a sandbox against your own test command, and opens a pull request. Managed, or entirely in your own VPC."
 slug: /
 sidebar_position: 1
 ---
 
-# Introduction
+# Kiwi — coding agents that run in infrastructure you control
 
 **Kiwi turns a task into a swarm of coding agents that fix your code and open a pull request.**
 

@@ -1,10 +1,12 @@
 ---
 id: dags
-title: DAGs
+title: Running coding agents in parallel with a task DAG
+sidebar_label: DAGs
+description: "Why Kiwi schedules agent work as a directed acyclic graph — how the DAG is built, how dependencies gate leasing, and how findings carry forward between workers."
 sidebar_position: 4
 ---
 
-# DAGs
+# Running coding agents in parallel with a task DAG
 
 The DAG is the heart of how Kiwi turns one big task into safe, parallel work. This page covers **what** a DAG is, **why** Kiwi uses one, **how** it is created, **how** it is scheduled, and **how** you monitor it.
 

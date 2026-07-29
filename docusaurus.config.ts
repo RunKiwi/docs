@@ -5,8 +5,11 @@ import type * as Preset from '@docusaurus/preset-classic';
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
 const config: Config = {
-  title: 'Kiwi Docs',
-  tagline: 'Turn a task into a swarm of coding agents that fix your code and open a PR',
+  // "RunKiwi" rather than "Kiwi" in the site title: the bare word competes with
+  // a fruit, a bird, a demonym and several unrelated companies, so brand-search
+  // equity is only buildable on the term we actually own.
+  title: 'RunKiwi Docs',
+  tagline: 'Coding agents that run in infrastructure you control',
   favicon: 'img/favicon.ico',
 
   future: {
@@ -53,7 +56,10 @@ const config: Config = {
   ],
 
   themeConfig: {
-    image: 'img/docusaurus-social-card.jpg',
+    image: 'img/runkiwi-social-card.png',
+    metadata: [
+      {name: 'twitter:card', content: 'summary_large_image'},
+    ],
     colorMode: {
       respectPrefersColorScheme: true,
     },
@@ -61,9 +67,9 @@ const config: Config = {
       theme: {light: 'neutral', dark: 'dark'},
     },
     navbar: {
-      title: 'Kiwi',
+      title: 'RunKiwi',
       logo: {
-        alt: 'Kiwi Logo',
+        alt: 'RunKiwi logo',
         src: 'img/logo.svg',
       },
       items: [
