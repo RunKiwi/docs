@@ -3,7 +3,7 @@ id: security
 title: Running coding agents without exposing your API keys
 sidebar_label: Security & credentials
 description: "Kiwi seals customer credentials to a daemon's X25519 public key, so secrets are plaintext only inside the process that needs them — never in the sandbox, never on disk."
-sidebar_position: 8
+sidebar_position: 9
 ---
 
 # Running coding agents without exposing your API keys
@@ -19,7 +19,7 @@ On boot, a daemon generates two keypairs (`pkg/crypto`):
 
 ## How a credential travels
 
-Customer credentials (an Anthropic/Codex/Gemini key, a git token) are stored by the Control Plane **sealed to a specific daemon's X25519 public key** — using a NaCl anonymous sealed box (an ephemeral sender keypair per seal, so there is no sender identity). At rest, that sealed blob is additionally encrypted by the configured key manager: a **static key** for dev/BYOC, or **Cloud KMS envelope encryption** for managed.
+Customer credentials (an Anthropic, OpenAI or Gemini key, a git token) are stored by the Control Plane **sealed to a specific daemon's X25519 public key** — using a NaCl anonymous sealed box (an ephemeral sender keypair per seal, so there is no sender identity). At rest, that sealed blob is additionally encrypted by the configured key manager: a **static key** for dev/BYOC, or **Cloud KMS envelope encryption** for managed.
 
 When a daemon leases work, it receives the sealed credentials in the poll response and **opens them in memory** with its X25519 private key. They are used to call the LLM provider and to open the PR — and are never written into the sandbox or persisted in plaintext.
 

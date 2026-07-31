@@ -3,7 +3,7 @@ id: sandbox
 title: How to sandbox AI-generated code with default-deny networking
 sidebar_label: Sandbox & isolation
 description: "Only the test command runs in Kiwi's sandbox, with egress denied by default — so model-generated code never holds an API key and has nowhere to call home."
-sidebar_position: 7
+sidebar_position: 8
 ---
 
 # How to sandbox AI-generated code with default-deny networking
@@ -14,7 +14,7 @@ Kiwi's isolation model rests on one decision: **only the test command runs in th
 
 The code the model generates is untrusted. It gets applied to files in a `git worktree`, and then the **test command** — the only thing that executes model-influenced code — runs inside the sandbox with **default-deny networking**. Two properties fall out of this:
 
-- **The model-generated code never sees the LLM key.** The Anthropic/Codex/Gemini key lives in the daemon process, which calls the provider directly. The sandbox that runs the test has no access to it.
+- **The model-generated code never sees the LLM key.** The Anthropic, OpenAI or Gemini key lives in the daemon process, which calls the provider directly. Every model key — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` — is withheld from the sandbox environment, while non-model credentials the test command genuinely needs are still passed through. See [Models & provider keys](./models).
 - **The sandbox needs no outbound network.** Building and running a test doesn't require the internet, so egress is denied by default. Generated code that tries to exfiltrate data or call home has nowhere to go.
 
 This is why Kiwi describes its differentiation as the layer *above* the sandbox — the planner and the swarm — rather than the sandbox itself. The sandbox is a well-scoped, minimal-trust execution surface.

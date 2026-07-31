@@ -3,7 +3,7 @@ id: observability
 title: Observability for agent runs — jobs, workers, and per-step telemetry
 sidebar_label: Observability
 description: "Inspect any Kiwi run end to end: which workers ran, in what order, what each edit and review verdict was, and where the pull request landed."
-sidebar_position: 10
+sidebar_position: 11
 ---
 
 # Observability for agent runs — jobs, workers, and per-step telemetry
@@ -49,7 +49,7 @@ flowchart TB
   D3 --> J4["job C · worker 1"]
 ```
 
-The dashboard also surfaces jobs, fleets, models, integrations, and settings — a single pane over the whole platform.
+The dashboard also surfaces jobs, fleets, [models](./models), integrations, spend, and settings — a single pane over the whole platform. Spend is computed from each call's token usage at the price of the model that actually ran, using the same model-to-provider routing the daemon used.
 
 ## Surfaces for automation
 

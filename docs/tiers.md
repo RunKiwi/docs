@@ -3,7 +3,7 @@ id: tiers
 title: Managed vs BYOC — running coding agents in your own VPC
 sidebar_label: Tiers & the Free fleet
 description: "Kiwi runs managed on our fleet or BYOC inside your cloud. The daemon, protocol and execution loop are identical; only who operates the machine changes."
-sidebar_position: 9
+sidebar_position: 10
 ---
 
 # Managed vs BYOC — running coding agents in your own VPC
