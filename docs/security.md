@@ -63,11 +63,17 @@ In **BYOC**, the daemon runs in your cloud and the Control Plane never sees plai
 The credential model is reinforced by the [execution seam](./sandbox):
 
 - The LLM Actor/Critic run in the daemon, so **model-generated code never sees the LLM key**.
-- The test command runs in the sandbox with **default-deny networking**, so exfiltration has nowhere to go.
+- The sandbox is split in two, which makes the claim stronger than "the sandbox has no network": **model-generated code never has network access, and the phase that does never holds a secret.** Dependencies install with a network and an *empty* environment; verification has the credentials and no route off the machine.
+- On the shared Free tier, the host additionally blocks the **cloud metadata endpoint**, so no container can read the VM's service-account token.
 - Free-tier daemons each have **their own keypair**, so the per-org sealing boundary holds even when many daemons are packed onto a shared host.
+
+## What ran is on the record
+
+Credential handling is a claim about what Kiwi *does not* do, which is the hardest kind to check. Every job therefore produces a [verified execution record](./execution-record): a signed, hash-chained account of which model ran, on which provider, in which sandbox and network mode, and what each step of the loop did. In BYOC the daemon's signing key never leaves your cloud, so the execution half of the record is attested by something Kiwi does not hold.
 
 ## Operational hardening
 
 - In `production` mode, `KIWI_ENCRYPTION_KEY`, `KIWI_SERVER_TOKEN`, and `KIWI_CORS_ALLOWED_ORIGINS` must be set explicitly.
 - For managed deployments, set `KIWI_KMS_KEY` to use Cloud KMS envelope encryption instead of a static key.
+- Set `KIWI_VER_SIGNING_KEY` to counter-sign execution records; without it they persist as `unsigned` rather than being signed by a throwaway key.
 - Daemons register with **single-use join tokens**; after registration the persisted identity key is sufficient.

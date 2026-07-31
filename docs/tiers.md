@@ -3,7 +3,7 @@ id: tiers
 title: Managed vs BYOC — running coding agents in your own VPC
 sidebar_label: Tiers & the Free fleet
 description: "Kiwi runs managed on our fleet or BYOC inside your cloud. The daemon, protocol and execution loop are identical; only who operates the machine changes."
-sidebar_position: 10
+sidebar_position: 11
 ---
 
 # Managed vs BYOC — running coding agents in your own VPC
@@ -11,7 +11,7 @@ sidebar_position: 10
 Kiwi has two fleet types. A **managed** fleet is operated by Kiwi; a **byoc** fleet runs in the customer's own cloud. On top of those, the product exposes tiers:
 
 - **Free** — every signup runs on a Kiwi-operated **shared managed fleet**. Live in production.
-- **Pro** — a dedicated fleet (managed-dedicated or BYOC). The upgrade/checkout is still in progress.
+- **Pro** — a dedicated fleet (managed-dedicated or BYOC). There is **no self-serve checkout**: an upgrade is arranged by contacting the team from the dashboard.
 
 ## The Free tier: one daemon process per org
 
@@ -23,7 +23,9 @@ Usage is bounded by per-org limits enforced at lease time:
 - a **per-task wall-clock cap** (`TaskTimeoutSeconds`), and
 - a monthly **agent-minute** ceiling (`MaxAgentMinutesPerMonth`).
 
-A rolling-window abuse heuristic (e.g. a cryptomining signature) **auto-suspends** an abusive org. The test command runs under **gVisor (`runsc`)** for stronger isolation between co-tenants on the shared host.
+A rolling-window abuse heuristic (e.g. a cryptomining signature) **auto-suspends** an abusive org. Both sandbox phases run under **gVisor (`runsc`)** for stronger isolation between co-tenants on the shared host, and the host blocks the cloud metadata endpoint — see [egress isolation](./sandbox).
+
+When a task cannot start, the queue says why rather than spinning: at a cap, waiting on a cold start, or with no runner registered at all. See [Observability](./observability).
 
 ## Cold-start on submit
 
@@ -72,4 +74,4 @@ The Free tier is split across two execution substrates because the API/orchestra
 
 ## Pro
 
-**Pro** graduates to a **dedicated fleet** — either managed-dedicated (per-org VM) or BYOC (you run the daemon in your own cloud). The managed-dedicated path (per-org VM Terraform, KMS envelope crypto, Firecracker driver) is **built but not yet deployed or hardware-validated**; billing and the Pro upgrade flow are still in progress. See the [status table](https://github.com/RunKiwi/kiwi#status).
+**Pro** graduates to a **dedicated fleet** — either managed-dedicated (per-org VM) or BYOC (you run the daemon in your own cloud). The managed-dedicated path (per-org VM Terraform, KMS envelope crypto, Firecracker driver) is **built but not yet deployed or hardware-validated**, and there is **no self-serve checkout today** — upgrading means talking to us. See the [status table](https://github.com/RunKiwi/kiwi#status).

@@ -17,15 +17,16 @@ Kiwi is a BYOC/managed agentic execution platform written in Go (targeting Go 1.
 | Control Plane daemon | `cmd/kiwid`, `pkg/orchestrator` | HTTP API, auth, the core engine, webhooks. Runs as split roles. |
 | Planner | `pkg/planner` | Decompose a task into a DAG of worker specs; persist an immutable manifest; enqueue workers. |
 | Lease queue | `pkg/store/queue.go` | A Postgres lease-based work queue with DAG-dependency gating and crash recovery. |
-| Store | `pkg/store` | Postgres models — jobs, manifests, events, checkpoints, agents, sealed credentials, org limits. |
+| Store | `pkg/store` | Postgres models — jobs, manifests, events, execution records, agents, sealed credentials, org limits. |
 | Data Plane daemon | `cmd/kiwidaemon`, `pkg/daemon` | Pull-model worker: poll, unseal credentials, provision a workspace, run the loop, open a PR. |
-| Actor–Critic loop | `pkg/loop` | The correction loop: propose edits, optionally review, re-run the test until it passes. |
-| Sandbox | `pkg/sandbox` | Pluggable isolation for the test command — Docker, gVisor (`runsc`), Firecracker. |
+| Actor–Critic loop | `pkg/loop` | The edit loop: propose edits, optionally review, re-run the guard test until it passes without regressing. |
+| Sandbox | `pkg/sandbox` | Pluggable isolation for the install and verification phases — Docker, gVisor (`runsc`), Firecracker. |
 | Git cache | `pkg/gitcache` | Bare clones plus instant `git worktree` workspace provisioning. |
 | Crypto | `pkg/crypto` | X25519 credential sealing and Ed25519 heartbeat signing. |
 | Provisioner | `pkg/provisioner` | Free tier: cold-start a per-org daemon container on submit; scale to zero when idle. |
 | Auth | `pkg/auth` | Orgs, API keys, per-org limits, provisioning requests. |
 | Provider | `pkg/provider` | Pluggable LLM interface (Anthropic, OpenAI, Gemini, or compatible endpoints) plus a mock. |
+| Execution record | `pkg/ver` | Per-job provenance: daemon-attested, Control-Plane-signed, hash-chained per org. |
 
 ## How they connect
 
@@ -36,7 +37,7 @@ flowchart TB
     API["HTTP API + Auth<br/>(-role api)"]
     Eng["Orchestrator engine<br/>(-role orchestrator)"]
     Plan["Planner (pkg/planner)"]
-    DB[("PostgreSQL<br/>jobs · manifests · queued_tasks<br/>events · checkpoints · sealed creds")]
+    DB[("PostgreSQL<br/>jobs · manifests · queued_tasks<br/>task_events · execution_records · sealed creds")]
   end
 
   subgraph DP["Data Plane (cmd/kiwidaemon)"]

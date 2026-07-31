@@ -88,8 +88,9 @@ Scheduling also respects org limits at lease time: a per-org **concurrency cap**
 
 Every worker in the graph produces a job you can watch:
 
-- **Jobs** — one job per plan, with the summary and the per-worker status rolling up from the queued tasks.
-- **Events** — an append-only, per-job trace with a monotonic sequence and phase markers, so you can follow each worker as it plans, edits, tests, and opens its PR.
+- **Jobs** — one job per plan, with the summary and the per-worker status rolling up from the queued tasks, rendered as the graph itself in job detail.
+- **The run timeline** — an append-only, per-phase trace of each worker's loop, with the Critic's reasons quoted, so you can follow what it proposed, what was rejected, and what finally passed.
+- **Blocked reasons** — a worker still `QUEUED` says *why*: waiting on its dependencies, waiting on a runner, or blocked by a cap.
 - **Live topology** — the dashboard hangs each running job off the executor daemon that leased it, so you can see the whole swarm working the graph at once.
 
-See [Observability](./observability) for the event trace, checkpoints, and topology view in detail.
+See [Observability](./observability) for the run timeline, the blocked-reason codes, and the topology view in detail.

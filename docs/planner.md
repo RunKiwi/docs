@@ -12,7 +12,7 @@ The Planner is the Control Plane component (`pkg/planner`) that turns a high-lev
 
 ## From a task to a plan
 
-You submit a `PlanRequest` — a task description, a repo URL and ref, an optional target file (or files), the worker model, and a test command that defines "done". The Planner asks a frontier model to decompose that task into a `Plan`:
+You submit a `PlanRequest` — a task description, a repo URL and ref, an optional target file (or files), the worker model, and an optional test command to guard the change. The Planner asks a frontier model to decompose that task into a `Plan`:
 
 ```go
 // pkg/planner/planner.go
@@ -27,7 +27,7 @@ type PlannedWorker struct {
     File      string   // target file this worker edits
     Files     []string // optional: multiple target files
     Model     string   // the model this worker runs on (customer's key)
-    TestCmd   string   // per-worker "definition of done" (optional)
+    TestCmd   string   // per-worker guard command (optional)
     DependsOn []string // ids of workers that must SUCCEED first
 }
 ```
@@ -50,12 +50,26 @@ Each planned worker is expanded into a `worker-spec` payload — the self-contai
 | `job_task` | the original top-level task (for context) |
 | `file` / `files` | the target file(s) to edit |
 | `model` | the worker model (runs on the customer's key) |
-| `test_cmd` | the command that must pass — the definition of done |
+| `test_cmd` | the guard command — it must still pass after the change |
 | `depends_on` | ids of sibling workers that must SUCCEED first |
 | `repo_url` / `ref` | where to get the code |
 | `job_id` | links the worker back to its job and manifest |
 
-The `test_cmd` resolves per-worker first, then falls back to the plan-wide command from the request. If neither is set, the daemon cannot run a verifying loop for that worker.
+The `test_cmd` resolves per-worker first, then falls back to the plan-wide command from the request. If neither is set, the daemon **infers one from the repository** — submitting a prompt and nothing else is the product, so a missing test command is not a reason to refuse the work.
+
+## Plans are validated at submit time
+
+Before a plan is persisted it is checked, and an invalid one is rejected while the submitter is still there to see it:
+
+- a **cycle** in `depends_on`,
+- a `depends_on` naming a **worker that does not exist**,
+- a **duplicate** worker id,
+- **more workers than the per-job limit**, and
+- **two workers that touch the same file with no dependency path between them** — an undeclared conflict, since nothing orders their edits.
+
+A cyclic plan used to be accepted and then manifest as tasks that silently never became leasable, with nothing to diagnose it.
+
+Fan-out is sharded **by target file**, and the heuristic planner will not fan out at all unless there are at least two distinct ones: N workers carrying the same task and the same file is duplicated work racing on one worktree at N times the cost, so a single worker is the correct plan rather than a degraded one.
 
 ## Decomposition flow
 
