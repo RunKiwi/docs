@@ -9,6 +9,7 @@ const sidebars: SidebarsConfig = {
     'dags',
     'control-plane',
     'data-plane',
+    'models',
     'sandbox',
     'security',
     'tiers',

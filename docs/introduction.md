@@ -79,4 +79,5 @@ A task flows **end-to-end** — submit one and get a real PR back. The self-serv
 - [Architecture overview](./architecture) — the components and how they connect.
 - [The Planner](./planner) — how a task becomes a set of worker specs.
 - [DAGs](./dags) — how workers are parallelized where safe and ordered where necessary.
+- [Models & provider keys](./models) — Anthropic, OpenAI or Gemini, on your own key.
 - [Tiers & the Free fleet](./tiers) — the fastest path to your first PR.

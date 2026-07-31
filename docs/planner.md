@@ -35,7 +35,9 @@ type PlannedWorker struct {
 Two seams keep this flexible:
 
 - The `Planner` interface has two implementations: a deterministic **HeuristicPlanner** (used by default and in tests) and a frontier-model-backed **LLMPlanner** (production). Both produce the same `Plan` shape.
-- The **planner model** that does the decomposition is distinct from the **worker model** that does the edits. The planner runs on the Control Plane's own planning key; the workers run on *your* provider key. An optional `planner_model` overrides the decomposition model, falling back to the platform default when empty.
+- The **planner model** that does the decomposition is distinct from the **worker model** that does the edits. Both run on *your* provider key: the planner model's id selects a provider by the [same routing rule](./models) the workers use, and planning reads that provider's stored key. An optional `planner_model` overrides the decomposition model, falling back to the platform default (`claude-opus-4-8`) when empty.
+
+The **worker model is yours to choose, not the planner's**: the model named on the request is applied to every worker the plan produces, overriding anything the decomposition suggested. The planner is never told which providers your org holds keys for, so it is not asked to pick one — a model id selects the provider, and a guessed one would route the work to a key you never connected. The planner's suggestion is used only when the request named no model at all.
 
 ## What a worker spec contains
 

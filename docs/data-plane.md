@@ -8,7 +8,7 @@ sidebar_position: 6
 
 # The Actor–Critic loop — verifying agent code against your own tests
 
-The Data Plane daemon (`cmd/kiwidaemon`, `pkg/daemon`) is the only component that touches your source code and your model key. It is a **pull-model** worker: nothing connects *to* it; it polls the Control Plane, does the work, and reports back.
+The Data Plane daemon (`cmd/kiwidaemon`, `pkg/daemon`) is the only component that touches your source code and your [model key](./models). It is a **pull-model** worker: nothing connects *to* it; it polls the Control Plane, does the work, and reports back.
 
 ## The pull model
 
@@ -55,7 +55,7 @@ The daemon can also **discover the target file(s)** from the task and **infer th
 
 ## The Actor–Critic loop
 
-The loop (`pkg/loop`) is deliberately decoupled — it depends only on the LLM provider interface and the local filesystem, so it can run in the daemon or elsewhere without pulling in sandbox, store, or crypto packages. It is driven by one injected function, `TestFunc`, which runs the verification command and reports `(output, passed, err)`.
+The loop (`pkg/loop`) is deliberately decoupled — it depends only on the LLM provider interface and the local filesystem, so it can run in the daemon or elsewhere without pulling in sandbox, store, or crypto packages. It is driven by one injected function, `TestFunc`, which runs the verification command and reports `(output, passed, err)`. Which provider the Actor and Critic call is decided by the worker's **model id** — Anthropic, OpenAI or Gemini — and the daemon unseals only that provider's key. See [Models & provider keys](./models).
 
 ```mermaid
 flowchart TB

@@ -25,7 +25,7 @@ Kiwi is a BYOC/managed agentic execution platform written in Go (targeting Go 1.
 | Crypto | `pkg/crypto` | X25519 credential sealing and Ed25519 heartbeat signing. |
 | Provisioner | `pkg/provisioner` | Free tier: cold-start a per-org daemon container on submit; scale to zero when idle. |
 | Auth | `pkg/auth` | Orgs, API keys, per-org limits, provisioning requests. |
-| Provider | `pkg/provider` | Pluggable LLM interface (Anthropic, Codex, Gemini, or compatible endpoints) plus a mock. |
+| Provider | `pkg/provider` | Pluggable LLM interface (Anthropic, OpenAI, Gemini, or compatible endpoints) plus a mock. |
 
 ## How they connect
 
