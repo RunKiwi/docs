@@ -2,7 +2,7 @@
 id: data-plane
 title: The Actor–Critic loop — verifying agent code against your own tests
 sidebar_label: Data Plane & the loop
-description: "Kiwi's daemon runs an Actor–Critic loop where a second model reviews each edit before it is written, and your test command decides when the work is done."
+description: "Kiwi's daemon runs an Actor–Critic loop where a second model reviews each edit before it is written, and your test command guards the change against regressions."
 sidebar_position: 6
 ---
 
@@ -38,9 +38,10 @@ sequenceDiagram
   end
   Daemon->>Daemon: unseal creds in memory (X25519)
   Daemon->>Git: provision worktree from cached bare clone
+  Daemon->>Box: phase A — install deps (network, no secrets)
   loop Actor–Critic (max steps / budget)
     Daemon->>Daemon: Actor proposes edit (+ optional Critic)
-    Daemon->>Box: run test command (default-deny net)
+    Daemon->>Box: phase B — run guard test (no network)
     Box-->>Daemon: output, pass/fail
   end
   Daemon->>Git: commit + open Pull Request
@@ -51,7 +52,11 @@ sequenceDiagram
 
 Rather than clone a repo for every task, the daemon keeps a **cached bare clone** per repository (`pkg/gitcache`) and provisions each worker an instant workspace with `git worktree`. One job maps to one branch, so sibling workers on the same job share a job branch. The git cache keeps at most `-max-cached-repos` bare clones (default 20), evicting the least-frequently-used; `0` disables the bound.
 
-The daemon can also **discover the target file(s)** from the task and **infer the test command** when they are not given, so a task submitted through the API or dashboard needs only a description and a repo.
+The daemon can also **discover the target file(s)** from the task and **infer the test command** when they are not given, so a task submitted through the API or dashboard needs only a description and a repo. It resolves the planner's file hints against the real repository tree, and repairs a hint whose extension names the wrong language — a planner naming `examples/advanced.rs` in a Go repository is an unwinnable position, because the Actor may change a file's contents but never its name.
+
+## Getting the repository ready
+
+Before the loop starts, the daemon works out **which image** the repo needs and installs its dependencies in a networked phase with no credentials in it. Both are inferred from what the repository already declares — you never pass an image or an install command. That two-phase split, and what it buys, is on [Sandbox & isolation](./sandbox).
 
 ## The Actor–Critic loop
 
@@ -59,26 +64,25 @@ The loop (`pkg/loop`) is deliberately decoupled — it depends only on the LLM p
 
 ```mermaid
 flowchart TB
-  Start["Run test once"]
-  Pass0{"Already green?"}
-  Done["Done — nothing to do"]
-  Actor["Actor: propose corrected file(s)"]
+  Start["Run test once<br/>(record the baseline)"]
+  Actor["Actor: propose the change"]
   Critic{"Critic gate?<br/>(optional)"}
   Apply["Write edit to worktree"]
-  Test["Run test command in sandbox"]
-  Green{"Passed?"}
-  Success["SUCCEEDED"]
-  Guard{"Budget / max-steps /<br/>stall reached?"}
-  Fail["Stop — report failure"]
+  Test["Run guard test in sandbox"]
+  Green{"Passing?"}
+  Changed{"Anything actually<br/>changed?"}
+  Success["SUCCEEDED — open PR"]
+  Guard{"Budget / max-steps /<br/>stall / 3 rejections?"}
+  Fail["Stop — report the reason"]
 
-  Start --> Pass0
-  Pass0 -- "yes" --> Done
-  Pass0 -- "no" --> Actor
+  Start --> Actor
   Actor --> Critic
-  Critic -- "rejected" --> Actor
+  Critic -- "rejected" --> Guard
   Critic -- "approved / no critic" --> Apply
   Apply --> Test --> Green
-  Green -- "yes" --> Success
+  Green -- "yes" --> Changed
+  Changed -- "yes" --> Success
+  Changed -- "no" --> Fail
   Green -- "no" --> Guard
   Guard -- "no" --> Actor
   Guard -- "yes" --> Fail
@@ -86,14 +90,17 @@ flowchart TB
 
 Key behaviors, straight from the code:
 
-- **The test is the contract.** The loop runs the test *first* — if the task is already satisfied, editing anything would be wrong, so it stops. A green test is the only definition of done.
-- **Actor proposes, Critic reviews.** The Actor returns a full corrected file (or a set of files in multi-file mode). The Critic is *optional*: when present it gates each edit before it touches disk and can send the Actor back with feedback; when absent, the test command **is** the review.
-- **Safety rails.** The loop halts on a **budget cap** (default `$0.50`/task), a **max-steps** cap (default 6 iterations), or a **stall** — the same failing test output repeating three times means the Actor is going in circles, so it stops rather than burn budget.
+- **The task is the goal; the test is a guard.** The loop runs the test first to record a **baseline**, then does the work you asked for regardless of whether the suite was already green. One rule covers both directions — *red → green* means the fix worked, *green → green* means the change landed without breaking anything. It does **not** stop early on a green suite: that once made additive work impossible, reporting success for a run that never called the model.
+- **A run that changes nothing is a failure.** An unchanged worktree is reported as such, with what to do about it, rather than being dressed up as a success with no PR attached.
+- **It will not edit a failing test.** While the suite is red, the failing test *is* the job, and editing it lets a fix be faked by weakening the assertion — so the loop refuses and says to point the task at the code under test. When the suite is green that reasoning does not apply, and "add tests for the parser" is an ordinary request the old blanket refusal used to reject.
+- **Actor proposes, Critic reviews.** The Actor returns a full corrected file (or a set of files in multi-file mode). The Critic is *optional*: when present it gates each edit before it touches disk and can send the Actor back with feedback; when absent, the test command **is** the review. A target file that does not exist yet is a file to **create**, not an error.
+- **Safety rails.** The loop halts on a **budget cap** (default `$0.50`/task), a **max-steps** cap (default 6 iterations), a **stall** — the same failing output three times means the Actor is going in circles — or **three consecutive Critic rejections**, which consume an Actor call each and apply nothing. Three rather than two: a Critic's first reasons often do land, and stopping on a second attempt would throw away recoverable runs. An approval resets the count, because that is iteration working rather than stalling.
 - **Multi-file safety.** In multi-file mode the model's returned paths are mapped back to the input files by exact or path-boundary suffix match, and empty or traversing paths are rejected — a write can never land outside the target set.
+- **A truncated reply is an error, not data.** When a response hits the output ceiling the provider reports it rather than handing the loop a half-written file that parses as corrupt JSON.
 
 ## Opening the PR
 
-When the test goes green, the daemon commits the worktree and opens a **pull request** using the org's git token (unsealed in memory, never written into the sandbox). A `SUCCEEDED` task always corresponds to a real PR — the daemon treats "green test but no PR" as a failure rather than reporting a misleading success. It then reports completion (with the PR URL) back to the Control Plane, which transitions the task to `SUCCEEDED` and may unblock its dependents.
+When the guard test passes and the worktree actually changed, the daemon commits and opens a **pull request** using the org's git token (unsealed in memory, never written into the sandbox). A `SUCCEEDED` task always corresponds to a real PR — the daemon treats "green test but no PR" as a failure rather than reporting a misleading success. It then reports completion (with the PR URL) back to the Control Plane, which transitions the task to `SUCCEEDED` and may unblock its dependents, and the run is sealed into a [verified execution record](./execution-record).
 
 ## Running a daemon
 

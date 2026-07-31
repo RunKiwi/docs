@@ -12,6 +12,7 @@ const sidebars: SidebarsConfig = {
     'models',
     'sandbox',
     'security',
+    'execution-record',
     'tiers',
     'observability',
   ],

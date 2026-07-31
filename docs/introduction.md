@@ -2,18 +2,22 @@
 id: introduction
 title: Kiwi — coding agents that run in infrastructure you control
 sidebar_label: Introduction
-description: "Kiwi plans a task into a DAG of coding agents, runs each one in a sandbox against your own test command, and opens a pull request. Managed, or entirely in your own VPC."
+description: "Kiwi plans a task into a DAG of coding agents, does what you asked, proves it broke nothing by running your own test command, and opens a pull request. Managed, or entirely in your own VPC."
 slug: /
 sidebar_position: 1
 ---
 
 # Kiwi — coding agents that run in infrastructure you control
 
-**Kiwi turns a task into a swarm of coding agents that fix your code and open a pull request.**
+**Kiwi turns a task into a swarm of coding agents that do what you asked and open a pull request.**
 
-You describe a task and point Kiwi at a repository. A **Control Plane** decomposes the task into a DAG of worker specs; a **Data Plane** runs each worker in an isolated sandbox through an **Actor–Critic loop** — editing files and re-running your test command until it passes — and then opens a PR.
+You describe a task and point Kiwi at a repository. A **Control Plane** decomposes the task into a DAG of worker specs; a **Data Plane** runs each worker in an isolated sandbox through an **Actor–Critic loop** — making the change you described and re-running your test command to prove it broke nothing — and then opens a PR.
 
-> **The task → PR flow, in one sentence:** submit a task and a repo, Kiwi plans it into workers, runs each worker until its test command goes green, and returns a real pull request.
+> **The task → PR flow, in one sentence:** submit a task and a repo, Kiwi plans it into workers, each worker makes the change and verifies it against your test command, and you get a real pull request.
+
+:::note Your description is the goal; your tests are the guard
+The task you write is what Kiwi is trying to achieve. The test command is a **guard** that proves the change did not break anything — not the definition of done. That distinction is what makes additive work possible: "add an example to `examples/`" does not make a healthy suite start failing, so a run that treated a green suite as "nothing to do" would report success without doing the work. See [the Actor–Critic loop](./data-plane).
+:::
 
 ## Two planes
 
@@ -72,7 +76,7 @@ In **BYOC**, the daemon runs in your cloud and the Control Plane never sees plai
 
 ## What is live today
 
-A task flows **end-to-end** — submit one and get a real PR back. The self-serve **Free tier is deployed to production**: a signup runs tasks on a Kiwi-operated shared fleet (per-org daemon processes, gVisor sandbox, agent-minute metering). Still in progress: billing / Pro upgrade, hardened multi-tenant egress isolation, and the Firecracker managed-*dedicated* path. See the [status table](https://github.com/RunKiwi/kiwi#status) in the repository for the authoritative list.
+A task flows **end-to-end** — submit one and get a real PR back. The self-serve **Free tier is deployed to production**: a signup runs tasks on a Kiwi-operated shared fleet (per-org daemon processes, gVisor sandbox, agent-minute metering). Every job also produces a [verified execution record](./execution-record). Still in progress: the **Pro** upgrade (arranged by contacting the team — there is no self-serve checkout) and the Firecracker managed-*dedicated* path. See the [status table](https://github.com/RunKiwi/kiwi#status) in the repository for the authoritative list.
 
 ## Where to go next
 
@@ -80,4 +84,5 @@ A task flows **end-to-end** — submit one and get a real PR back. The self-serv
 - [The Planner](./planner) — how a task becomes a set of worker specs.
 - [DAGs](./dags) — how workers are parallelized where safe and ordered where necessary.
 - [Models & provider keys](./models) — Anthropic, OpenAI or Gemini, on your own key.
+- [The execution record](./execution-record) — the signed, hash-chained account of what actually ran.
 - [Tiers & the Free fleet](./tiers) — the fastest path to your first PR.
