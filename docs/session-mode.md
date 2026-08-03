@@ -10,7 +10,7 @@ sidebar_position: 9
 
 By default, Kiwi uses a **File Loop** where a task is decomposed into file-assigned workers, and each worker makes single-turn, whole-file edits. This is extremely fast for bounded edits (e.g., "fix this bug in this file"), but less suited for complex, open-ended tasks that require deep exploration.
 
-For complex tasks, Kiwi provides **Session Mode** — an agentic loop powered by two distinct roles:
+For complex tasks, Kiwi offers **Session Mode**, an agentic loop with two roles:
 
 1. **The Architect (Persistent)**: Owns the task from start to finish. It writes the spec, sets acceptance criteria, reviews the work of the Implementer, and ultimately writes the PR. It runs on an expensive, highly capable model (e.g., Claude 3.5 Sonnet or Opus-class).
 2. **The Implementer (Agentic, Tool-calling)**: Does the actual work against the repository using real tools (read, grep, write, run). It iterates in reviewed rounds. It runs on a fast, cheaper model (e.g., Claude Haiku or Gemini Flash).
