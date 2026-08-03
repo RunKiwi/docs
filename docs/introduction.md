@@ -19,6 +19,13 @@ You describe a task and point Kiwi at a repository. A **Control Plane** decompos
 The task you write is what Kiwi is trying to achieve. The test command is a **guard** that proves the change did not break anything — not the definition of done. That distinction is what makes additive work possible: "add an example to `examples/`" does not make a healthy suite start failing, so a run that treated a green suite as "nothing to do" would report success without doing the work. See [the Actor–Critic loop](./data-plane).
 :::
 
+## Dual Execution Modes
+
+Kiwi can tackle tasks using two distinct execution models, depending on the complexity of the request:
+
+- **File Loop (Default)**: Extremely fast single-turn edits. The planner assigns specific files to workers, and the Actor–Critic loop rewrites them whole. Best for bounded, specific tasks (e.g., "fix this bug in this file").
+- **Agentic Session Mode**: For complex, open-ended tasks, a persistent **Architect** plans and reviews the work of an **Implementer**, an agentic worker that uses real tools (read, grep, write, run) to explore and edit the repository in rounds. See [Agentic Session Mode](./session-mode).
+
 ## Two planes
 
 Kiwi is split into two cooperating planes with a clean seam between them:
