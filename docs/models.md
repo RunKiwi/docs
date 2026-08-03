@@ -22,6 +22,8 @@ You never pick a provider. You pick a **model**, and the daemon routes it:
 
 The OpenAI arm matches the prefixes `gpt-`, `gpt3`, `gpt4`, `o1`, `o3`, `o4`, `chatgpt` and `text-embedding-3`. It is a prefix list rather than a bare `o` because `o` alone would swallow too much — a future `opus-…`, or an org's own alias — and a wrong match routes a task to a provider whose key you may never have connected.
 
+**Adaptive Thinking:** Anthropic's adaptive thinking is requested automatically for supported models (Claude 4.6+). Older models bypass this request so tasks do not fail on unsupported features.
+
 That rule is **one function** (`provider.ProviderOf` in `pkg/provider/naming.go`), not a convention repeated per component. The same call decides:
 
 - which stored credential the daemon unseals to run the worker,

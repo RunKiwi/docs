@@ -64,6 +64,8 @@ Phase A is bounded by a timeout (5 minutes by default, `KIWI_INSTALL_TIMEOUT`), 
 
 The Anthropic, OpenAI or Gemini key lives in the daemon process, which calls the provider directly. Every model key — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` — is withheld from the sandbox environment, while non-model credentials the test command genuinely needs are still passed through. See [Models & provider keys](./models).
 
+**Session Mode Exception**: When running in [Agentic Session Mode](./session-mode), the sandbox is persistent across the Implementer's tool calls. By default, this session sandbox receives **no credentials** at all to protect secrets while the agent freely explores. If your tests require credentials, you must explicitly opt-in by setting `KIWI_SESSION_ALLOW_TEST_CREDS=true`.
+
 This is why Kiwi describes its differentiation as the layer *above* the sandbox — the planner and the swarm — rather than the sandbox itself. The sandbox is a well-scoped, minimal-trust execution surface.
 
 ## Which image the sandbox uses
