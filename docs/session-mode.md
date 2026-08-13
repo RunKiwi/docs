@@ -1,52 +1,48 @@
 ---
 id: session-mode
-title: Agentic Session Mode
-sidebar_label: Agentic Session Mode
-description: "For complex tasks, Kiwi's Session Mode uses a persistent Architect to plan and review, and an agentic Implementer that makes real tool calls."
-sidebar_position: 9
+title: Agentic sessions — configuring the Architect and Implementer
+sidebar_label: Agentic Sessions
+description: "Kiwi's session is the only execution loop: a persistent Architect plans and reviews, an agentic Implementer makes real tool calls. Here's how to pick models and read the result."
+sidebar_position: 4
 ---
 
-# Agentic Session Mode
+# Agentic sessions — configuring the Architect and Implementer
 
-By default, Kiwi uses a **File Loop** where a task is decomposed into file-assigned workers, and each worker makes single-turn, whole-file edits. This is extremely fast for bounded edits (e.g., "fix this bug in this file"), but less suited for complex, open-ended tasks that require deep exploration.
+Every Kiwi task runs the same way: a persistent **Architect** plans the task and reviews each round, and an agentic **Implementer** does the editing with real tools. This is the only execution loop — there is no separate mode to opt into. See [The Data Plane daemon](./data-plane) for how the loop itself works round to round; this page covers what you can configure and how to read the result.
 
-For complex tasks, Kiwi provides **Session Mode** — an agentic loop powered by two distinct roles:
+## Picking models
 
-1. **The Architect (Persistent)**: Owns the task from start to finish. It writes the spec, sets acceptance criteria, reviews the work of the Implementer, and ultimately writes the PR. It runs on an expensive, highly capable model (e.g., Claude 3.5 Sonnet or Opus-class).
-2. **The Implementer (Agentic, Tool-calling)**: Does the actual work against the repository using real tools (read, grep, write, run). It iterates in reviewed rounds. It runs on a fast, cheaper model (e.g., Claude Haiku or Gemini Flash).
-
-## How to use it
-
-You can opt-in to Session Mode on a per-task basis.
+The Implementer and the Architect can run on different models, and usually should — the Architect is called a handful of times per task, while the Implementer runs constantly, so a fast, cheap model for the Implementer paired with a more capable one for the Architect is the intended split.
 
 ### CLI
+
 ```bash
 kiwi submit -task "Add a Modulo function mirroring Divide, with table-driven tests" \
     -repo https://github.com/you/yourrepo -ref main \
-    -mode session \
     -model claude-haiku-4-5-20251001 \
     -architect-model claude-sonnet-5
 ```
-`-architect-model` is optional and defaults to `-model`. We strongly recommend setting it to something more capable, since the reviewer is called a handful of times per task while the implementer runs constantly and benefits from being fast and cheap.
+
+`-architect-model` is optional and defaults to the platform default (currently `claude-opus-4-8`) rather than to `-model`, so a submit that names only a worker model still gets a genuinely different, more capable reviewer rather than silently reviewing itself.
 
 ### Dashboard & API
-In the API, pass `"mode": "session"` in your `SubmitTaskRequest`. In the dashboard, toggle the **Execution loop** control to "Session" when submitting a new task.
 
-## Fresh context per round
+In the API, `SubmitTaskRequest` takes `model` and, optionally, `architect_model`. In the dashboard, set both under the task composer's model picker.
 
-In Session Mode, the Architect maintains the durable state, while **the Implementer gets a fresh context every round**. 
+### `-mode` / `mode` is accepted and ignored
 
-When an agentic coder works, the transcript becomes a lossy, stale cache of the filesystem. By starting fresh each round, Kiwi avoids context drift. The Implementer is seeded with:
-- The **Architect's spec** for the round.
-- A **repo map** (the file tree plus a cheap symbol index).
-- The **diff so far** (`git diff` on the job branch).
-- A brief **handoff note** from the previous round authored by the Implementer itself.
+The CLI, API, and SDKs still accept a `mode` field — `kiwi submit -mode` prints a notice — so nothing written against the old two-mode API breaks. It selects nothing: there is only one loop.
 
-This approach combined with prompt caching makes Session Mode highly cost-effective, preventing the exponential input cost explosion that plagues long-running agent transcripts.
+## Fresh context per round, briefed from durable state
 
-## Sandbox Isolation in Session Mode
+The Implementer starts a new conversation every round rather than carrying forward a live transcript, which becomes a lossy, stale cache of the filesystem the longer it grows. What survives between rounds is durable, structured state: the Architect's spec, a compact digest of what earlier rounds did, and — since a round can raise questions it couldn't resolve on its own — the Architect's answers to them. Combined with prompt caching within a round, this keeps a multi-round session cost-effective without the exponential blowup that plagues long-running agent transcripts. See [The Data Plane daemon](./data-plane) for the full round structure.
 
-Like the File Loop, Session Mode executes all model-generated code (via tools) inside an isolated sandbox. 
+## Resuming from a PR review comment
 
-By default, the sandbox in Session Mode receives **no credentials** at all. This protects your git token and other secrets while the agent explores the repository and runs arbitrary commands. 
-If your test commands require credentials, you must explicitly opt-in by setting `KIWI_SESSION_ALLOW_TEST_CREDS=true` in your environment.
+Leaving a review comment on a Kiwi PR resumes the task: a new round starts, carrying context from the parent task's outcome, rather than requiring a full re-run of the session or being silently ignored. Configure how Kiwi responds to comments with an org's `PRCommentMode` — `off`, `mention` (default — Kiwi acts only when it is spoken to), or `any`.
+
+## Sandbox isolation
+
+Like every Kiwi run, a session executes all model-generated code (via tools) inside an isolated sandbox — see [Sandbox & isolation](./sandbox) for the two-phase install/verify split that applies here too.
+
+By default, the sandbox in a session receives **no credentials** at all beyond what the two-phase split already provides. This protects your git token and other secrets while the Implementer explores the repository and runs arbitrary commands. If your test commands require credentials of their own, opt in explicitly with `KIWI_SESSION_ALLOW_TEST_CREDS=true`.

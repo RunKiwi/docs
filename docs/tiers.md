@@ -51,8 +51,8 @@ sequenceDiagram
   Prov->>Launcher: docker run kiwidaemon (runsc)
   Launcher-->>Daemon: start
   Daemon->>API: register + poll
-  API-->>Daemon: lease worker-spec
-  Note over Daemon: runs Actor–Critic loop → PR
+  API-->>Daemon: lease task
+  Note over Daemon: runs Architect/Implementer session → PR
 ```
 
 ## Scale to zero

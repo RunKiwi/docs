@@ -8,7 +8,7 @@ sidebar_position: 8
 
 # How to sandbox AI-generated code with default-deny networking
 
-Kiwi's isolation model rests on one decision: **the LLM Actor and Critic run in the daemon process; only your repository's own commands run in the sandbox.**
+Kiwi's isolation model rests on one decision: **the Architect and Implementer run in the daemon process; only your repository's own commands run in the sandbox.**
 
 That sandbox runs in **two phases**, because the two things a repository needs are in direct conflict. Installing dependencies requires a network. Running model-generated code must not have one. Trading one against the other is what most designs do; Kiwi separates them instead.
 
@@ -32,7 +32,7 @@ The trade is explicit and deliberate: **dependencies behind a private registry c
 ```mermaid
 flowchart TB
   subgraph Daemon["Daemon process (trusted)"]
-    Actor["Actor / Critic (LLM)"]
+    Actor["Architect / Implementer (LLM)"]
     Key["LLM API key<br/>Git token"]
   end
 
@@ -58,15 +58,15 @@ flowchart TB
 
 Both phases run in the **same image and the same runtime**, so dependencies land where they will be used. Phase A's command is chosen by **lockfile**, not by guesswork — `pnpm-lock.yaml`, `yarn.lock` and `package-lock.json` all describe the same `package.json`, and running the wrong one fails outright. Go, Python, Rust, Ruby, PHP, Maven and Gradle are recognised the same way; a repository that declares no dependencies simply skips the phase.
 
-Phase A is bounded by a timeout (5 minutes by default, `KIWI_INSTALL_TIMEOUT`), and a failed install **ends the task with the reason attached** rather than being left for the loop to discover. Letting the Actor see `Cannot find module 'react'` invites it to earnestly edit code, burning the whole budget to learn it could not have worked.
+Phase A is bounded by a timeout (5 minutes by default, `KIWI_INSTALL_TIMEOUT`), and a failed install **ends the task with the reason attached** rather than being left for the loop to discover. Letting the Implementer see `Cannot find module 'react'` invites it to earnestly edit code, burning the whole budget to learn it could not have worked.
 
 ## The model keys are never in either phase
 
 The Anthropic, OpenAI or Gemini key lives in the daemon process, which calls the provider directly. Every model key — `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` — is withheld from the sandbox environment, while non-model credentials the test command genuinely needs are still passed through. See [Models & provider keys](./models).
 
-**Session Mode Exception**: When running in [Agentic Session Mode](./session-mode), the sandbox is persistent across the Implementer's tool calls. By default, this session sandbox receives **no credentials** at all to protect secrets while the agent freely explores. If your tests require credentials, you must explicitly opt-in by setting `KIWI_SESSION_ALLOW_TEST_CREDS=true`.
+The sandbox is persistent across a round's tool calls, so the Implementer can run several commands in the same environment. By default it receives **no credentials** at all beyond the two-phase split above, to protect secrets while it freely explores. If your tests require credentials, opt in explicitly by setting `KIWI_SESSION_ALLOW_TEST_CREDS=true`.
 
-This is why Kiwi describes its differentiation as the layer *above* the sandbox — the planner and the swarm — rather than the sandbox itself. The sandbox is a well-scoped, minimal-trust execution surface.
+This is why Kiwi describes its differentiation as the layer *above* the sandbox — the Architect/Implementer session — rather than the sandbox itself. The sandbox is a well-scoped, minimal-trust execution surface.
 
 ## Which image the sandbox uses
 
@@ -76,7 +76,7 @@ You never pass an image. The daemon works it out from what the repository alread
 2. the **test command's executable** — the strongest signal, because the command names the binary that has to exist. It is what settles a polyglot repo: a Go service with a frontend has both `go.mod` and `package.json`, and only the command says which is being tested;
 3. **marker files**, with versions read from `go.mod`, `.nvmrc`, `engines.node` and `.python-version`.
 
-It always returns something, since there is nobody to fall back to. And it **self-corrects**: the first failing run is classified, and a missing runtime or a version mismatch swaps the image and re-runs once, before any of that output reaches the Actor. Only the first failure is examined, so a genuine test failure costs nothing extra, and anything unrecognised is treated as an honest result — falsely blaming the environment would mask a real failure.
+It always returns something, since there is nobody to fall back to. And it **self-corrects**: the first failing run is classified, and a missing runtime or a version mismatch swaps the image and re-runs once, before any of that output reaches the Implementer. Only the first failure is examined, so a genuine test failure costs nothing extra, and anything unrecognised is treated as an honest result — falsely blaming the environment would mask a real failure.
 
 ## When a repository cannot be verified offline
 
@@ -104,7 +104,7 @@ Beyond isolation, the test run is bounded so a single task cannot monopolize a h
 
 - A **wall-clock timeout** per task, from the org's `TaskTimeoutSeconds` limit.
 - A **sandbox disk** ceiling (`MaxSandboxDiskMB`).
-- The daemon-level loop caps — **max-steps** and **max-budget** — bound how many times the sandbox is invoked per task (see [the Actor–Critic loop](./data-plane)).
+- The daemon-level session caps — **max-rounds** and **session-budget** — bound how many times the sandbox is invoked per task (see [the Data Plane daemon](./data-plane)).
 
 ## Egress isolation on the shared host
 

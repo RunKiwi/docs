@@ -99,7 +99,7 @@ const config: Config = {
           items: [
             {label: 'Introduction', to: '/'},
             {label: 'Architecture', to: '/architecture'},
-            {label: 'DAGs', to: '/dags'},
+            {label: 'Agentic Sessions', to: '/session-mode'},
           ],
         },
         {
