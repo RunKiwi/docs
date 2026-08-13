@@ -2,7 +2,7 @@
 id: execution-record
 title: The verified execution record — proving what an agent actually did
 sidebar_label: Execution record
-description: "Every Kiwi job produces a signed, hash-chained record of what actually ran: which model, which provider, every Actor and Critic step, and what it cost."
+description: "Every Kiwi job produces a signed, hash-chained record of what actually ran: which model, which provider, every step of the session, and what it cost."
 sidebar_position: 10
 ---
 
@@ -10,7 +10,7 @@ sidebar_position: 10
 
 Every job produces a **Verified Execution Record** (`pkg/ver`): a per-job account of what actually ran, attested by the daemon that ran it, counter-signed by the Control Plane, and chained to the org's previous record.
 
-It exists because of where the work happens. The daemon runs the Actor–Critic loop **in its own process** — nothing else observes it — so without the daemon saying what it did, there is no evidence at all. In [BYOC](./tiers) the daemon's signing key never leaves your cloud, which means the execution half of every record is attested by something the Control Plane does not hold.
+It exists because of where the work happens. The daemon runs the Architect/Implementer session **in its own process** — nothing else observes it — so without the daemon saying what it did, there is no evidence at all. In [BYOC](./tiers) the daemon's signing key never leaves your cloud, which means the execution half of every record is attested by something the Control Plane does not hold.
 
 ## What is in a record
 
@@ -23,11 +23,11 @@ It exists because of where the work happens. The daemon runs the Actor–Critic 
 | `verification` | the guard command, its final outcome, a hash of its output, and how long it took |
 | `delivery` | the PR URL and when it opened |
 
-Each worker attestation carries its Actor and Critic model, the [provider](./models) they routed to, every step of the loop with its phase and outcome, how many times the Critic rejected an edit, and the tokens and cost it consumed.
+Each worker attestation carries the Implementer's model, the [provider](./models) it routed to, every step of the session with its phase and outcome, and the tokens and cost it consumed.
 
 ## What it deliberately does not contain
 
-- **No raw output.** Detail is stored as a SHA-256 digest, because test output routinely carries secrets. The one exception is the Critic's own prose, which is model-authored review text rather than captured program output — and it is quoted briefly and cut on a rune boundary.
+- **No raw output.** Detail is stored as a SHA-256 digest in every step, because test output routinely carries secrets.
 - **Nothing invented.** A fact the assembler was not given serializes as `unknown`, never a plausible-looking default. That matters most for **execution mode**, which is exactly the managed-versus-BYOC distinction that decides whether zero-knowledge holds — a record that guesses is worse than one that admits a gap, because a signature makes every field read as attested fact.
 
 ## Signing and the chain

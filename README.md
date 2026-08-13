@@ -2,9 +2,10 @@
 
 The public documentation site for **Kiwi** — [docs.runkiwi.dev](https://docs.runkiwi.dev).
 
-Kiwi turns a task into a swarm of coding agents that fix your code and open a pull request. This
-site documents how the platform works: the two-plane model, the planner, DAGs, the lease queue,
-the Actor–Critic loop, the sandbox and isolation model, credentials, tiers, and observability.
+Kiwi runs a persistent Architect and an agentic Implementer against your repository and opens a
+pull request. This site documents how the platform works: the two-plane model, admission and the
+lease queue, the Architect/Implementer session, the sandbox and isolation model, credentials,
+tiers, and observability.
 
 Built with [Docusaurus](https://docusaurus.io/) (classic preset, TypeScript) with Mermaid diagrams
 rendered natively via `@docusaurus/theme-mermaid`.
@@ -26,14 +27,16 @@ Docs live in `docs/`, ordered by `sidebars.ts`:
 
 1. `introduction.md` — what Kiwi is, the task → PR flow, the two-plane model
 2. `architecture.md` — components and how they connect
-3. `planner.md` — task decomposition into worker specs
-4. `dags.md` — what/why a DAG, and how it is created, scheduled, and monitored
+3. `planner.md` — admission: what the Control Plane still does now that it no longer decomposes a task
+4. `session-mode.md` — configuring the Architect and Implementer, resuming from a PR comment
 5. `control-plane.md` — roles, API, and the lease-queue state machine
-6. `data-plane.md` — the pull-model daemon and the Actor–Critic loop
-7. `sandbox.md` — why only the test runs sandboxed; the drivers
-8. `security.md` — X25519 sealing, BYOC vs managed, the zero-knowledge caveat
-9. `tiers.md` — the Free fleet, provisioner cold-start, scale-to-zero
-10. `observability.md` — jobs, events, checkpoints, topology
+6. `data-plane.md` — the pull-model daemon and the Architect/Implementer session, round by round
+7. `models.md` — the model-id-to-provider routing rule, connecting keys
+8. `sandbox.md` — why only the test runs sandboxed; the drivers
+9. `security.md` — X25519 sealing, BYOC vs managed, the zero-knowledge caveat
+10. `execution-record.md` — the signed, hash-chained record of what actually ran
+11. `tiers.md` — the Free fleet, provisioner cold-start, scale-to-zero
+12. `observability.md` — jobs, rounds, blocked reasons, topology
 
 All architectural claims are derived from the [`kiwi`](https://github.com/RunKiwi/kiwi) repository
 (`README.md`, `CLAUDE.md`, and the source packages).

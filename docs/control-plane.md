@@ -8,7 +8,7 @@ sidebar_position: 5
 
 # The Control Plane — planning, lease queue, and sealed credentials
 
-The Control Plane (`cmd/kiwid`, `pkg/orchestrator`) is the SaaS brain: it exposes the API, authenticates callers, runs the Planner, holds the lease queue, and stores sealed credentials. It never runs your code — that is the [Data Plane](./data-plane)'s job.
+The Control Plane (`cmd/kiwid`, `pkg/orchestrator`) is the SaaS brain: it exposes the API, authenticates callers, admits tasks (`ee/planner`), holds the lease queue, and stores sealed credentials. It never runs your code and never plans a task's contents — that is the [Data Plane](./data-plane)'s job now. See [Admission & the Planner](./planner).
 
 ## Roles
 
@@ -43,12 +43,12 @@ A task is never removed when handed out. It is **leased** to one daemon for a bo
 
 ```mermaid
 stateDiagram-v2
-  [*] --> QUEUED: enqueue worker-spec
-  QUEUED --> LEASED: LeaseNextTask<br/>(deps SUCCEEDED, under caps)
+  [*] --> QUEUED: enqueue task
+  QUEUED --> LEASED: LeaseNextTask<br/>(under org caps)
   LEASED --> SUCCEEDED: complete (test passed, PR opened)
   LEASED --> FAILED: complete (unrecoverable)
   LEASED --> QUEUED: lease expires<br/>(daemon crashed / renew missed)
-  QUEUED --> FAILED: dependency FAILED<br/>or attempts exhausted
+  QUEUED --> FAILED: lease attempts exhausted
   SUCCEEDED --> [*]
   FAILED --> [*]
 ```
@@ -62,7 +62,3 @@ stateDiagram-v2
 ### Fleet scoping and caps
 
 Every task carries a `fleet_id`. A daemon leases only work for its own fleet plus unassigned work (`fleet_id = ""`). At lease time the queue also enforces per-org limits — a concurrency cap, per-job and per-month budget caps, and a monthly agent-minute ceiling — refusing a new lease when a cap is hit. On Postgres the candidate scan uses `SELECT … FOR UPDATE SKIP LOCKED`, so concurrent daemons never contend for the same row.
-
-### DAG gating
-
-The queue is also where the [DAG](./dags) is enforced: `LeaseNextTask` only hands out a task once all of its `depends_on` siblings have `SUCCEEDED`, and fails a task fast if any dependency has `FAILED`. That logic is covered in detail on the [DAGs](./dags) page.

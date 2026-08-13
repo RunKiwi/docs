@@ -27,7 +27,7 @@ The OpenAI arm matches the prefixes `gpt-`, `gpt3`, `gpt4`, `o1`, `o3`, `o4`, `c
 That rule is **one function** (`provider.ProviderOf` in `pkg/provider/naming.go`), not a convention repeated per component. The same call decides:
 
 - which stored credential the daemon unseals to run the worker,
-- which credential the [Planner](./planner) uses for the planning model,
+- which credential the Architect uses for its own model, when it differs from the Implementer's,
 - how the call is **priced** for the per-job budget cap and the Spend page, and
 - which provider the **signed execution record** names for the run.
 
@@ -71,8 +71,8 @@ You can also enter **any model id your keys can reach** — the routing rule is 
 
 Set `KIWI_OPENAI_BASE_URL` on the daemon to point the OpenAI provider at a **compatible endpoint** — Azure, a gateway, or a self-hosted server — instead of `api.openai.com`. No code change or separate provider is involved; routing and credential lookup are unchanged.
 
-The Actor's output ceiling is `KIWI_COMPLETION_MAX_TOKENS` (default 16000), because the right value is a property of the model rather than of Kiwi. When a reply hits it, the provider reports a truncation error instead of returning the partial text as though it were whole.
+The Implementer's output ceiling is `KIWI_COMPLETION_MAX_TOKENS` (default 16000), because the right value is a property of the model rather than of Kiwi. When a reply hits it, the provider reports a truncation error instead of returning the partial text as though it were whole.
 
-## Planner and worker models
+## Architect and Implementer models
 
-The model that **decomposes** the task and the model that **edits** the code are chosen separately, and both run on your key. See [The Planner](./planner) for how the two interact — and why the model you submit always wins over the one the decomposition suggested.
+The model that **plans and reviews** and the model that **edits** the code are chosen separately, and both run on your key. See [Agentic sessions](./session-mode) for how to set them and why a more capable Architect is worth the extra cost.

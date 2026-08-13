@@ -62,7 +62,7 @@ In **BYOC**, the daemon runs in your cloud and the Control Plane never sees plai
 
 The credential model is reinforced by the [execution seam](./sandbox):
 
-- The LLM Actor/Critic run in the daemon, so **model-generated code never sees the LLM key**.
+- The Architect and Implementer run in the daemon, so **model-generated code never sees the LLM key**.
 - The sandbox is split in two, which makes the claim stronger than "the sandbox has no network": **model-generated code never has network access, and the phase that does never holds a secret.** Dependencies install with a network and an *empty* environment; verification has the credentials and no route off the machine.
 - On the shared Free tier, the host additionally blocks the **cloud metadata endpoint**, so no container can read the VM's service-account token.
 - Free-tier daemons each have **their own keypair**, so the per-org sealing boundary holds even when many daemons are packed onto a shared host.

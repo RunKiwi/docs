@@ -15,16 +15,16 @@ Kiwi is a BYOC/managed agentic execution platform written in Go (targeting Go 1.
 | Component | Package | Responsibility |
 | :--- | :--- | :--- |
 | Control Plane daemon | `cmd/kiwid`, `pkg/orchestrator` | HTTP API, auth, the core engine, webhooks. Runs as split roles. |
-| Planner | `pkg/planner` | Decompose a task into a DAG of worker specs; persist an immutable manifest; enqueue workers. |
-| Lease queue | `pkg/store/queue.go` | A Postgres lease-based work queue with DAG-dependency gating and crash recovery. |
-| Store | `pkg/store` | Postgres models — jobs, manifests, events, execution records, agents, sealed credentials, org limits. |
-| Data Plane daemon | `cmd/kiwidaemon`, `pkg/daemon` | Pull-model worker: poll, unseal credentials, provision a workspace, run the loop, open a PR. |
-| Actor–Critic loop | `pkg/loop` | The edit loop: propose edits, optionally review, re-run the guard test until it passes without regressing. |
+| Admission (Planner) | `ee/planner` | Admit a task: org limits, idempotency, fleet routing, model policy; enqueue it. Does not plan its contents — see [Admission & the Planner](./planner). |
+| Lease queue | `pkg/store/queue.go` | A Postgres lease-based work queue with crash recovery. |
+| Store | `pkg/store` | Postgres models — jobs, tasks, events, execution records, agents, sealed credentials, org limits. |
+| Data Plane daemon | `cmd/kiwidaemon`, `pkg/daemon` | Pull-model worker: poll, unseal credentials, provision a workspace, run the session, open a PR. |
+| Architect/Implementer session | `pkg/session` | The execution loop: a persistent Architect plans and reviews each round; an agentic Implementer edits the repository with real tools. |
 | Sandbox | `pkg/sandbox` | Pluggable isolation for the install and verification phases — Docker, gVisor (`runsc`), Firecracker. |
 | Git cache | `pkg/gitcache` | Bare clones plus instant `git worktree` workspace provisioning. |
 | Crypto | `pkg/crypto` | X25519 credential sealing and Ed25519 heartbeat signing. |
-| Provisioner | `pkg/provisioner` | Free tier: cold-start a per-org daemon container on submit; scale to zero when idle. |
-| Auth | `pkg/auth` | Orgs, API keys, per-org limits, provisioning requests. |
+| Provisioner | `ee/provisioner` | Free tier: cold-start a per-org daemon container on submit; scale to zero when idle. |
+| Auth | `ee/auth` | Orgs, API keys, per-org limits, provisioning requests. |
 | Provider | `pkg/provider` | Pluggable LLM interface (Anthropic, OpenAI, Gemini, or compatible endpoints) plus a mock. |
 | Execution record | `pkg/ver` | Per-job provenance: daemon-attested, Control-Plane-signed, hash-chained per org. |
 
@@ -36,8 +36,8 @@ flowchart TB
     direction TB
     API["HTTP API + Auth<br/>(-role api)"]
     Eng["Orchestrator engine<br/>(-role orchestrator)"]
-    Plan["Planner (pkg/planner)"]
-    DB[("PostgreSQL<br/>jobs · manifests · queued_tasks<br/>task_events · execution_records · sealed creds")]
+    Admit["Admission (ee/planner)"]
+    DB[("PostgreSQL<br/>jobs · queued_tasks<br/>task_events · execution_records · sealed creds")]
   end
 
   subgraph DP["Data Plane (cmd/kiwidaemon)"]
@@ -45,32 +45,32 @@ flowchart TB
     Poll["Poll loop (pkg/daemon)"]
     Open["Unseal creds (pkg/crypto)"]
     WT["Worktree (pkg/gitcache)"]
-    Loop["Actor–Critic loop (pkg/loop)"]
+    Sess["Architect/Implementer session (pkg/session)"]
     Box["Sandbox (pkg/sandbox)"]
   end
 
   Client["CLI · SDK · Dashboard · Webhook"] --> API
-  API --> Plan --> DB
+  API --> Admit --> DB
   Eng --> DB
   Poll -- "HTTPS heartbeat/poll" --> API
-  API -- "leased worker-spec + sealed creds" --> Poll
-  Poll --> Open --> WT --> Loop --> Box
-  Loop -- "result + PR URL" --> API
+  API -- "leased task + sealed creds" --> Poll
+  Poll --> Open --> WT --> Sess --> Box
+  Sess -- "result + PR URL" --> API
 ```
 
 ## The seam that matters
 
-The single most important architectural decision: **the LLM Actor and Critic run inside the daemon process; only your test command runs in the sandbox.**
+The single most important architectural decision: **the Architect and Implementer run inside the daemon process; only your test command runs in the sandbox.**
 
 That means:
 
 - Model-generated code executes under **default-deny networking** in the sandbox and never sees the LLM API key (the key lives in the daemon, not the sandbox).
 - Credentials are **sealed to a specific daemon's public key** and only unsealed in that daemon's memory — never written into the sandbox, never persisted to disk in plaintext.
-- Kiwi's differentiation is the layer *above* the sandbox — the planner and the swarm — not the sandbox itself.
+- Kiwi's differentiation is the layer *above* the sandbox — the Architect/Implementer session — not the sandbox itself.
 
 ## Persistence and consistency
 
-- **PostgreSQL via GORM.** State transitions use strong consistency; a plan's manifest and all its worker tasks are enqueued in a single transaction (no partial plans).
+- **PostgreSQL via GORM.** State transitions use strong consistency.
 - **Migrations** are numbered `migrations/*.up.sql` files applied by `RunMigrations`, tracked in `schema_migrations`, and run via `kiwid -role migrate`. Some tables are managed by GORM `AutoMigrate` rather than a numbered migration.
 - **NATS JetStream** provides optional durable queuing/event streaming; the Control Plane degrades with a warning if NATS is unreachable. The BYOC daemon handoff itself uses the Postgres lease queue, not NATS.
 

@@ -1,106 +1,66 @@
 ---
 id: planner
-title: How Kiwi decomposes a task into parallel agent workers
-sidebar_label: The Planner
-description: "The Planner turns one high-level task into a DAG of scoped worker specs, persists it as an immutable manifest, and enqueues each worker onto the lease queue."
+title: Admission — what the Control Plane does before a task reaches a daemon
+sidebar_label: Admission & the Planner
+description: "The Planner used to decompose a task into a DAG of worker specs. It no longer does: the Control Plane now admits a task and hands it to one daemon, which plans it with a persistent Architect that has actually read the code."
 sidebar_position: 3
 ---
 
-# How Kiwi decomposes a task into parallel agent workers
+# Admission — what the Control Plane does before a task reaches a daemon
 
-The Planner is the Control Plane component (`pkg/planner`) that turns a high-level task into a **DAG of worker specs**, persists it as an immutable manifest, and enqueues one unit of work per worker onto the [lease queue](./control-plane).
+`ee/planner` used to turn a task into a DAG of worker specs. It no longer does. What remains on the Control Plane is everything **except** planning: admission control, org limits, idempotency, fleet routing, model policy, and the Job/QueuedTask transaction. The component kept its name because it occupies the same seam in the code, but almost nothing is left of the job it used to do.
 
-## From a task to a plan
+## Why decomposition was removed
 
-You submit a `PlanRequest` — a task description, a repo URL and ref, an optional target file (or files), the worker model, and an optional test command to guard the change. The Planner asks a frontier model to decompose that task into a `Plan`:
+Decomposition existed to divide a task into file-sized pieces small enough for a single-turn Actor to rewrite whole — and it had to **guess** those files from a repository URL, since the Control Plane has never seen the file contents. That guess is what [the session loop](./session-mode) exists to stop relying on: an Implementer that can `grep` the actual repository needs no file list handed to it in advance.
+
+Removing it also closes a real containment gap. Decomposition ran on the Control Plane, which meant a frontier-model call at submit time — and in BYOC, that call needed the org's **decrypted** provider key, so planning on the Control Plane meant Kiwi's own network making a provider call with a customer credential. In the current design the Architect *is* the planner, and it runs in the daemon, where the key already has to be. Removing decomposition removed that call and that read in the same change.
+
+## What admission still does
+
+You submit a `PlanRequest` — a task description, a repo URL and ref, the model, and an optional test command. `Service.SubmitPlan` runs the checks that decide whether the task may run at all:
+
+- **Idempotency** — a repeated `Idempotency-Key` header dedupes retried submissions to the same job.
+- **Org limits** — concurrency, budget, and (Free tier) agent-minute caps, checked before anything is enqueued.
+- **Model policy and funding** — the model id resolves to a provider through [the same routing rule](./models) the daemon uses, and the Control Plane checks that a key exists for it *without decrypting it* — a presence check, not a read. This is skipped for a Kiwi-provided model, since demanding the org connect their own key would refuse the exact case that feature exists to serve.
+- **Fleet routing** — which fleet (shared managed, dedicated managed, or BYOC) the task belongs to.
+
+Once admitted, the task is written as a `Job` and exactly **one** `QueuedTask` in a single transaction — there is no DAG to construct, so there is nothing to roll back partially.
+
+## The one-worker plan
+
+`SessionPlanner.Plan` produces a fixed, single-worker plan with no LLM call:
 
 ```go
-// pkg/planner/planner.go
-type Plan struct {
-    Summary string          // one-line description of the whole plan
-    Workers []PlannedWorker // the DAG nodes
-}
-
-type PlannedWorker struct {
-    ID        string   // node id, unique within the plan
-    Task      string   // the natural-language goal for this worker
-    File      string   // target file this worker edits
-    Files     []string // optional: multiple target files
-    Model     string   // the model this worker runs on (customer's key)
-    TestCmd   string   // per-worker guard command (optional)
-    DependsOn []string // ids of workers that must SUCCEED first
+// ee/planner/session.go
+worker := PlannedWorker{
+    ID:             "session",
+    Task:           req.Task,
+    Model:          req.Model,
+    ArchitectModel: req.ArchitectModel,
 }
 ```
 
-Two seams keep this flexible:
+`File` and `Files` are deliberately left empty even when the submitter supplied them. A hint the Control Plane cannot check against the real repository is exactly what the session loop exists to stop relying on — carrying one here would reintroduce the old guess under a different name, and a near-miss would send the Implementer to the wrong place with an air of authority it hasn't earned.
 
-- The `Planner` interface has two implementations: a deterministic **HeuristicPlanner** (used by default and in tests) and a frontier-model-backed **LLMPlanner** (production). Both produce the same `Plan` shape.
-- The **planner model** that does the decomposition is distinct from the **worker model** that does the edits. Both run on *your* provider key: the planner model's id selects a provider by the [same routing rule](./models) the workers use, and planning reads that provider's stored key. An optional `planner_model` overrides the decomposition model, falling back to the platform default (`claude-opus-4-8`) when empty.
+If your org has **shared context** enabled, prior-job learnings are still resolved here (the Control Plane owns the vector index) and ride along on the plan to reach the Architect — computed once at admission time rather than recomputed, and paid for, inside the daemon.
 
-The **worker model is yours to choose, not the planner's**: the model named on the request is applied to every worker the plan produces, overriding anything the decomposition suggested. The planner is never told which providers your org holds keys for, so it is not asked to pick one — a model id selects the provider, and a guessed one would route the work to a key you never connected. The planner's suggestion is used only when the request named no model at all.
-
-## What a worker spec contains
-
-Each planned worker is expanded into a `worker-spec` payload — the self-contained unit a daemon leases and executes:
+## What a task carries to the daemon
 
 | Field | Meaning |
 | :--- | :--- |
-| `id` | `<job_id>-<worker_id>` — the queued task id |
-| `task` | the worker's natural-language goal |
-| `job_task` | the original top-level task (for context) |
-| `file` / `files` | the target file(s) to edit |
-| `model` | the worker model (runs on the customer's key) |
+| `id` | `<job_id>-session` — the queued task id |
+| `task` | your task description |
+| `model` | the Implementer's model (runs on the customer's key) |
+| `architect_model` | the Architect's model, if you set one — defaults to the platform default |
 | `test_cmd` | the guard command — it must still pass after the change |
-| `depends_on` | ids of sibling workers that must SUCCEED first |
 | `repo_url` / `ref` | where to get the code |
-| `job_id` | links the worker back to its job and manifest |
+| `job_id` | links the task back to its job |
 
-The `test_cmd` resolves per-worker first, then falls back to the plan-wide command from the request. If neither is set, the daemon **infers one from the repository** — submitting a prompt and nothing else is the product, so a missing test command is not a reason to refuse the work.
+If no test command is given, the daemon **infers one from the repository** at execution time — submitting a prompt and nothing else is the product, so a missing test command is not a reason to refuse the work at admission.
 
-## Plans are validated at submit time
+## `mode` is accepted and ignored
 
-Before a plan is persisted it is checked, and an invalid one is rejected while the submitter is still there to see it:
+The API, the CLI (`kiwi submit -mode`), and the SDKs still accept a `mode` field, so nothing written against the old two-mode API breaks. It does nothing: session is the only execution loop, and there is no "simple mode" to opt into or out of.
 
-- a **cycle** in `depends_on`,
-- a `depends_on` naming a **worker that does not exist**,
-- a **duplicate** worker id,
-- **more workers than the per-job limit**, and
-- **two workers that touch the same file with no dependency path between them** — an undeclared conflict, since nothing orders their edits.
-
-A cyclic plan used to be accepted and then manifest as tasks that silently never became leasable, with nothing to diagnose it.
-
-Fan-out is sharded **by target file**, and the heuristic planner will not fan out at all unless there are at least two distinct ones: N workers carrying the same task and the same file is duplicated work racing on one worktree at N times the cost, so a single worker is the correct plan rather than a degraded one.
-
-## Decomposition flow
-
-```mermaid
-flowchart TB
-  Req["PlanRequest<br/>task · repo · ref · model · test_cmd"]
-  Ref{"Shared context?<br/>(opt-in, org-scoped)"}
-  P["Planner.Plan()<br/>Heuristic or LLM"]
-  Plan["Plan{summary, workers[]}"]
-  M[("Immutable content-addressed<br/>Manifest (SHA-256)")]
-  Q[("Enqueue one QueuedTask<br/>per worker — single transaction")]
-
-  Req --> Ref
-  Ref -- "resolve prior-job learnings" --> P
-  Ref -- "off (default)" --> P
-  P --> Plan
-  Plan --> M
-  Plan --> Q
-```
-
-## The manifest is immutable and content-addressed
-
-Once the Planner produces a `Plan`, the service canonicalizes the task, repo, ref, summary, and workers into a JSON document and hashes it with SHA-256 — that hash **is** the manifest id. The manifest and all of its worker tasks are then written in a **single database transaction**: if any worker fails to enqueue, the manifest is rolled back too, so there are never partial plans. Submissions can be made idempotent with an `Idempotency-Key` header, which dedupes retried submissions to the same job.
-
-## Shared context (opt-in)
-
-At submit time the planner can optionally draw on your org's **prior jobs** so related work informs the new decomposition:
-
-- **Auto** — semantic nearest-neighbour over past jobs using pgvector embeddings.
-- **Manual** — you pick specific prior jobs to reference.
-
-It is **off by default**, strictly **org-scoped** (you can only ever reference your own jobs), and injected at **plan time only**. Auto mode may use extra tokens for the embedding lookup.
-
-Next: [DAGs](./dags) — what the `depends_on` edges buy you, and how they are scheduled.
+Next: [Agentic sessions](./session-mode) — what the Architect and Implementer actually do with the task once a daemon leases it.

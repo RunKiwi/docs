@@ -1,33 +1,35 @@
 ---
 id: observability
-title: Observability for agent runs — jobs, workers, and per-step telemetry
+title: Observability for agent runs — jobs, rounds, and per-step telemetry
 sidebar_label: Observability
-description: "Inspect any Kiwi run end to end: which workers ran, in what order, what each edit and review verdict was, and where the pull request landed."
+description: "Inspect any Kiwi run end to end: which rounds ran, what each edit and review verdict was, and where the pull request landed."
 sidebar_position: 12
 ---
 
-# Observability for agent runs — jobs, workers, and per-step telemetry
+# Observability for agent runs — jobs, rounds, and per-step telemetry
 
-Every task Kiwi runs is inspectable end-to-end: which workers ran, in what order, what each one did, why one has not started yet, and where each PR landed. Observability is built on a few primitives plus the dashboard.
+Every task Kiwi runs is inspectable end-to-end: which rounds ran, what each one did, why a task has not started yet, and where the PR landed. Observability is built on a few primitives plus the dashboard.
 
 ## Jobs
 
-A **job** is one submitted plan. It carries the plan summary, accumulated cost, and a status that rolls up from its worker tasks (the [queued tasks](./control-plane)). Because the plan is a [DAG](./dags), a job's progress reflects the whole graph — which workers have `SUCCEEDED`, which are `LEASED` and running, and which are still `QUEUED` behind a dependency. The dashboard renders that graph in the job detail view.
+A **job** is one submitted task. It carries the task summary, accumulated cost, and a status that rolls up from its underlying [queued task](./control-plane) — plus, if a PR review comment resumed it, from any continuation tasks that followed. The dashboard renders a job's rounds in the job detail view.
 
 ## The run timeline
 
-The daemon runs the Actor–Critic loop in its own process, so **nothing else observes it**. It therefore emits an event per phase — `initial_test`, `actor`, `critic`, `test` — each with its outcome, duration, and the tokens and cost it consumed. Those events are what the dashboard's task drawer renders, phase by phase: Actor proposed, Critic approved or rejected, test passed or failed.
+The daemon runs the Architect/Implementer session in its own process, so **nothing else observes it**. It therefore emits an event per phase — `round_start`, `implementer`, `tool`, `review`, `verify`, `session_end` — each with its outcome, duration, and the tokens and cost it consumed. Those events are what the dashboard's task drawer renders, phase by phase: what the Implementer did, whether the Architect's review approved or asked for a revision, whether the test passed.
 
 ```mermaid
 flowchart LR
-  E0["step 0<br/>initial_test"] --> E1["step 1<br/>actor · proposed"]
-  E1 --> E2["step 1<br/>critic · rejected"]
-  E2 --> E3["step 2<br/>actor · proposed"]
-  E3 --> E4["step 2<br/>critic · approved"]
-  E4 --> E5["step 2<br/>test · passed"]
+  E0["round_start<br/>round 1"] --> E1["implementer<br/>edits + tool calls"]
+  E1 --> E2["verify<br/>failed"]
+  E2 --> E3["review<br/>revise"]
+  E3 --> E4["round_start<br/>round 2"]
+  E4 --> E5["implementer<br/>edits + tool calls"]
+  E5 --> E6["verify<br/>passed"]
+  E6 --> E7["review<br/>approve"]
 ```
 
-The **Critic's reasons are quoted in full** — that is the only place a run explains itself in words. Raw test output stays out of the timeline, as it always has, because it can carry secrets. The same events are the evidence a [verified execution record](./execution-record) is assembled from, which is why they are stored as append-only rows that outlive the queue row they describe.
+The **Architect's review rationale is in the timeline** — that is the only place a run explains itself in words. Raw test output stays out of it, as it always has, because it can carry secrets. The same events are the evidence a [verified execution record](./execution-record) is assembled from, which is why they are stored as append-only rows that outlive the queue row they describe.
 
 ## Why a task has not started
 
@@ -36,7 +38,6 @@ A `QUEUED` task on its own says only "nobody has leased this yet" — the same d
 | Reason | Meaning |
 | :--- | :--- |
 | `awaiting_runner` | the healthy case — a live daemon serves this fleet and has not picked it up yet |
-| `waiting_on_dependencies` | its [DAG](./dags) predecessors are unfinished |
 | `provisioning` | a Free-tier daemon is being cold-started for the org |
 | `provision_failed` | the last cold-start failed outright, with the launcher's reason attached |
 | `no_runner` | no daemon is registered that could ever lease it |
@@ -63,17 +64,16 @@ flowchart TB
     D2["daemon-2"]
     D3["daemon-3"]
   end
-  D1 --> J1["job A · worker 1"]
-  D1 --> J2["job A · worker 2"]
-  D2 --> J3["job B · worker 1"]
-  D3 --> J4["job C · worker 1"]
+  D1 --> J1["job A"]
+  D2 --> J2["job B"]
+  D3 --> J3["job C"]
 ```
 
 The dashboard also surfaces jobs, fleets, [models](./models), integrations, spend, onboarding and settings — a single pane over the whole platform. Job lists can be filtered, sorted and grouped by date, with the view persisted in the URL so a filtered list is a shareable link.
 
 ## Spend
 
-**Spend** is computed from each call's token usage at the price of the model that actually ran, using the same model-to-provider routing the daemon used — so a job's cost cannot be attributed to a provider it did not run on. Planning is metered too: the planner runs on your own key, and what a decomposition cost is recorded against the job it produced. When planning runs on an operator key instead, nothing is billed to the org, because charging a customer for a call made on Kiwi's credential would overstate a figure they cannot reconcile against their own provider invoice.
+**Spend** is computed from each call's token usage at the price of the model that actually ran, using the same model-to-provider routing the daemon used — so a job's cost cannot be attributed to a provider it did not run on. Admission itself makes no model call and costs nothing to meter: the Architect and Implementer are the only spend on a job, tracked separately so a cheap Implementer cannot be used to hide an expensive Architect.
 
 ## Surfaces for automation
 

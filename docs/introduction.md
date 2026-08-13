@@ -2,36 +2,33 @@
 id: introduction
 title: Kiwi — coding agents that run in infrastructure you control
 sidebar_label: Introduction
-description: "Kiwi plans a task into a DAG of coding agents, does what you asked, proves it broke nothing by running your own test command, and opens a pull request. Managed, or entirely in your own VPC."
+description: "Kiwi runs a persistent Architect and an agentic Implementer against your repository, verifies the change with your own test command, and opens a pull request. Managed, or entirely in your own VPC."
 slug: /
 sidebar_position: 1
 ---
 
 # Kiwi — coding agents that run in infrastructure you control
 
-**Kiwi turns a task into a swarm of coding agents that do what you asked and open a pull request.**
+**Kiwi turns a task into a real pull request, verified against your own test command.**
 
-You describe a task and point Kiwi at a repository. A **Control Plane** decomposes the task into a DAG of worker specs; a **Data Plane** runs each worker in an isolated sandbox through an **Actor–Critic loop** — making the change you described and re-running your test command to prove it broke nothing — and then opens a PR.
+You describe a task and point Kiwi at a repository. A **Control Plane** admits the task and hands it to a **Data Plane** daemon over a Postgres lease queue; the daemon runs the task in an isolated sandbox through an **Architect/Implementer session** — a persistent Architect plans and reviews, an agentic Implementer explores the repository and makes the change with real tools, and every round is re-verified against your test command — then opens a PR.
 
-> **The task → PR flow, in one sentence:** submit a task and a repo, Kiwi plans it into workers, each worker makes the change and verifies it against your test command, and you get a real pull request.
+> **The task → PR flow, in one sentence:** submit a task and a repo, a daemon leases it, the Architect and Implementer work it in rounds until the Architect approves, and you get a real pull request.
 
 :::note Your description is the goal; your tests are the guard
-The task you write is what Kiwi is trying to achieve. The test command is a **guard** that proves the change did not break anything — not the definition of done. That distinction is what makes additive work possible: "add an example to `examples/`" does not make a healthy suite start failing, so a run that treated a green suite as "nothing to do" would report success without doing the work. See [the Actor–Critic loop](./data-plane).
+The task you write is what Kiwi is trying to achieve. The test command is a **guard** that proves the change did not break anything — not the definition of done. That distinction is what makes additive work possible: "add an example to `examples/`" does not make a healthy suite start failing, so a run that treated a green suite as "nothing to do" would report success without doing the work. See [the Architect/Implementer session](./data-plane).
 :::
 
-## Dual Execution Modes
+## One execution loop
 
-Kiwi can tackle tasks using two distinct execution models, depending on the complexity of the request:
-
-- **File Loop (Default)**: Extremely fast single-turn edits. The planner assigns specific files to workers, and the Actor–Critic loop rewrites them whole. Best for bounded, specific tasks (e.g., "fix this bug in this file").
-- **Agentic Session Mode**: For complex, open-ended tasks, a persistent **Architect** plans and reviews the work of an **Implementer**, an agentic worker that uses real tools (read, grep, write, run) to explore and edit the repository in rounds. See [Agentic Session Mode](./session-mode).
+Kiwi runs every task the same way: a persistent **Architect** plans the task and reviews each round's work, while an agentic **Implementer** does the editing with real tools — read, grep, write, run — starting fresh each round on a brief the Architect wrote. There is no separate "fast mode" that skips exploration: an Implementer that can read the repository does not need a planner to guess file names for it up front, so nothing decomposes a task before the Architect has seen it. See [Agentic sessions](./session-mode).
 
 ## Two planes
 
 Kiwi is split into two cooperating planes with a clean seam between them:
 
-- **Control Plane** (`cmd/kiwid`, `pkg/orchestrator`) — the API, authentication, the **Planner**, a Postgres **lease queue**, and encrypted credential storage. It decides *what* work needs doing and hands it out; it never runs your code.
-- **Data Plane** (`cmd/kiwidaemon`, `pkg/daemon`) — a pull-model daemon that polls the Control Plane over HTTPS, unseals its org's credentials in memory, provisions a workspace, runs the loop, and opens the PR. It is the only component that touches your source and your model key.
+- **Control Plane** (`cmd/kiwid`, `pkg/orchestrator`) — the API, authentication, admission (`pkg/planner`), a Postgres **lease queue**, and encrypted credential storage. It decides *whether* a task may run and hands it out; it never runs your code and never plans its contents.
+- **Data Plane** (`cmd/kiwidaemon`, `pkg/daemon`) — a pull-model daemon that polls the Control Plane over HTTPS, unseals its org's credentials in memory, provisions a workspace, runs the Architect/Implementer session, and opens the PR. It is the only component that touches your source, and the only one that plans it.
 
 ```mermaid
 flowchart LR
@@ -44,14 +41,14 @@ flowchart LR
 
   subgraph CP["Control Plane — cmd/kiwid"]
     API["API + Auth"]
-    Planner["Planner"]
+    Admit["Admission (pkg/planner)"]
     Queue[("Lease queue<br/>Postgres")]
     Creds[("Sealed credentials")]
   end
 
   subgraph DP["Data Plane — cmd/kiwidaemon"]
     Daemon["Pull-model daemon"]
-    Loop["Actor–Critic loop"]
+    Session["Architect / Implementer session"]
     Sandbox["Sandbox<br/>(test command only)"]
   end
 
@@ -62,10 +59,10 @@ flowchart LR
   Dash --> API
   SDK --> API
   WH --> API
-  API --> Planner --> Queue
+  API --> Admit --> Queue
   Daemon -- "poll (HTTPS)" --> API
   Queue -- "lease" --> Daemon
-  Daemon --> Loop --> Sandbox
+  Daemon --> Session --> Sandbox
   Daemon --> Repo
   Daemon --> PR
 ```
@@ -88,8 +85,8 @@ A task flows **end-to-end** — submit one and get a real PR back. The self-serv
 ## Where to go next
 
 - [Architecture overview](./architecture) — the components and how they connect.
-- [The Planner](./planner) — how a task becomes a set of worker specs.
-- [DAGs](./dags) — how workers are parallelized where safe and ordered where necessary.
+- [Admission & the Planner](./planner) — what the Control Plane still does before a task reaches a daemon.
+- [Agentic sessions](./session-mode) — how the Architect and Implementer work a task in rounds.
 - [Models & provider keys](./models) — Anthropic, OpenAI or Gemini, on your own key.
 - [The execution record](./execution-record) — the signed, hash-chained account of what actually ran.
 - [Tiers & the Free fleet](./tiers) — the fastest path to your first PR.
